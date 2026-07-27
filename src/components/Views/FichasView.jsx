@@ -1,6 +1,6 @@
 // src/components/Views/FichasView.jsx
 import React from 'react';
-import { Plus, Filter, MapPin, Printer, Edit } from 'lucide-react';
+import { Plus, Filter, MapPin, Printer, Share2, Edit, Folder } from 'lucide-react';
 
 export default function FichasView({
   certificadosFiltrados,
@@ -10,6 +10,21 @@ export default function FichasView({
   handleEditarTramite,
   handleAbrirPreguntaFicha
 }) {
+
+  // Función auxiliar para copiar el link de carga único
+  const handleCopiarLinkCarga = (e, cert) => {
+    e.stopPropagation();
+    const link = `${window.location.origin}?subirFotos=${cert.id}`;
+
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(link)
+        .then(() => alert(`¡Link de carga copiado para la Ficha #${cert.id}!\n\n${link}`))
+        .catch(() => prompt('Copiá este enlace para el cliente:', link));
+    } else {
+      prompt('Copiá este enlace para el cliente:', link);
+    }
+  };
+
   return (
     <div>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
@@ -58,6 +73,7 @@ export default function FichasView({
             const pres = parseFloat(cert.presupuesto) || 0;
             const abon = (cert.pagos || []).reduce((acc, p) => acc + (parseFloat(p.monto) || 0), 0);
             const saldo = pres - abon;
+            const driveUrl = cert.driveFolderUrl || `https://drive.google.com/drive/u/0/search?q=${encodeURIComponent(`Ficha_${cert.id}`)}`;
 
             return (
               <div 
@@ -89,16 +105,40 @@ export default function FichasView({
                     <span className={`px-1.5 py-0.5 text-[9px] font-black rounded ${cert.estadoEntregado ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-400'}`}>ENTR</span>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     {saldo > 0 ? (
-                      <span className="font-black text-rose-600 text-xs">Resta: ${saldo.toLocaleString('es-AR')}</span>
+                      <span className="font-black text-rose-600 text-xs mr-1">Resta: ${saldo.toLocaleString('es-AR')}</span>
                     ) : (
-                      <span className="font-bold text-emerald-700 text-xs">SALDADO</span>
+                      <span className="font-bold text-emerald-700 text-xs mr-1">SALDADO</span>
                     )}
+
+                    {/* BOTÓN GOOGLE DRIVE EN MÓVIL (SIEMPRE VISIBLE) */}
+                    <a 
+                      href={driveUrl} 
+                      target="_blank" 
+                      rel="noreferrer"
+                      onClick={(e) => e.stopPropagation()} 
+                      className="p-1.5 text-amber-600 bg-amber-50 hover:bg-amber-100 rounded border border-amber-200"
+                      title="Abrir Carpeta Google Drive"
+                    >
+                      <Folder className="w-3.5 h-3.5 text-amber-500" />
+                    </a>
+
+                    {/* BOTÓN MÓVIL COPIAR LINK */}
+                    <button 
+                      type="button"
+                      onClick={(e) => handleCopiarLinkCarga(e, cert)} 
+                      className="p-1.5 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded border border-blue-200"
+                      title="Copiar Link de Carga para Cliente"
+                    >
+                      <Share2 className="w-3.5 h-3.5" />
+                    </button>
+
                     <button 
                       type="button"
                       onClick={(e) => { e.stopPropagation(); handleAbrirPreguntaFicha(cert); }} 
-                      className="p-1 text-slate-500 bg-slate-100 rounded"
+                      className="p-1.5 text-slate-500 bg-slate-100 rounded"
+                      title="Imprimir Ficha"
                     >
                       <Printer className="w-3.5 h-3.5" />
                     </button>
@@ -128,6 +168,7 @@ export default function FichasView({
               const abon = (cert.pagos || []).reduce((acc, p) => acc + (parseFloat(p.monto) || 0), 0);
               const saldo = pres - abon;
               const esCF = cert.condicionArca === 'Consumidor Final';
+              const driveUrl = cert.driveFolderUrl || `https://drive.google.com/drive/u/0/search?q=${encodeURIComponent(`Ficha_${cert.id}`)}`;
 
               return (
                 <tr key={cert.id} className="hover:bg-slate-50 transition-colors cursor-pointer" onClick={() => handleEditarTramite(cert)}>
@@ -172,7 +213,29 @@ export default function FichasView({
                   </td>
                   <td className="p-4 text-right" onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center justify-end gap-1">
-                      <button type="button" onClick={() => handleEditarTramite(cert)} title="Editar Ficha / Cargar Pagos" className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg">
+                      
+                      {/* BOTÓN CARPETA GOOGLE DRIVE (SIEMPRE VISIBLE) */}
+                      <a 
+                        href={driveUrl} 
+                        target="_blank" 
+                        rel="noreferrer"
+                        title="Abrir Carpeta de Google Drive" 
+                        className="p-2 text-amber-600 hover:bg-amber-50 rounded-lg transition"
+                      >
+                        <Folder className="w-4 h-4 text-amber-500" />
+                      </a>
+
+                      {/* BOTÓN COPIAR LINK DE CARGA */}
+                      <button 
+                        type="button" 
+                        onClick={(e) => handleCopiarLinkCarga(e, cert)} 
+                        title="Copiar Link de Carga (Fotos/Planos)" 
+                        className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                      >
+                        <Share2 className="w-4 h-4" />
+                      </button>
+
+                      <button type="button" onClick={() => handleEditarTramite(cert)} title="Editar Ficha / Cargar Pagos" className="p-2 text-slate-600 hover:bg-slate-100 rounded-lg">
                         <Edit className="w-4 h-4" />
                       </button>
                       <button type="button" onClick={() => handleAbrirPreguntaFicha(cert)} title="Imprimir Ficha" className="p-2 text-slate-600 hover:bg-slate-100 rounded-lg">

@@ -1,8 +1,10 @@
 // src/components/Modals/FichaModal.jsx
-import React from 'react';
+import React, { useState } from 'react';
 import { 
-  X, Search, UserCheck, ArrowLeft, ArrowRight, Printer, Receipt, Trash2 
+  X, Search, UserCheck, ArrowLeft, ArrowRight, Printer, Receipt, Trash2,
+  Folder, Upload, ExternalLink, Loader2
 } from 'lucide-react';
+import { subirArchivoGoogleDrive, crearCarpetaGoogleDrive } from '../../utils/googleDriveService';
 
 export default function FichaModal({
   setMostrarModalFicha,
@@ -24,6 +26,40 @@ export default function FichaModal({
   handleAgregarPago,
   handleAbrirPreguntaFicha
 }) {
+  const [subiendoDrive, setSubiendoDrive] = useState(false);
+  const [guardandoFicha, setGuardandoFicha] = useState(false);
+
+  // Manejar el guardado automático con creación de carpeta en Google Drive
+  const handleGuardarConConfirmacion = async (e) => {
+    e.preventDefault();
+    setGuardandoFicha(true);
+
+    try {
+      // Si la ficha no tiene asignada una URL de Drive todavía, la crea automáticamente
+      if (!formFicha.driveFolderUrl) {
+        const idParaFolder = formFicha.id || tramiteEditandoId || Date.now();
+        const folderUrl = await crearCarpetaGoogleDrive({
+          tramiteId: idParaFolder,
+          clienteNombre: formFicha.nombreApellido
+        });
+
+        handleChange({
+          target: {
+            name: 'driveFolderUrl',
+            value: folderUrl
+          }
+        });
+      }
+
+      handleSubmit(e);
+      alert('¡Ficha guardada con éxito y carpeta vinculada en Google Drive!');
+    } catch (err) {
+      alert('Error al guardar la Ficha: ' + err.message);
+    } finally {
+      setGuardandoFicha(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex justify-center items-center p-2 md:p-3 z-50 overflow-y-auto print:hidden">
       <div className="bg-white rounded-2xl max-w-2xl w-full p-4 md:p-6 shadow-2xl relative border border-slate-200 h-[88vh] md:h-[640px] max-h-[92vh] flex flex-col justify-between">
@@ -45,7 +81,7 @@ export default function FichaModal({
             <button type="button" onClick={() => setPasoFicha(3)} className={`p-2 rounded-xl border text-[11px] font-bold transition-all ${pasoFicha === 3 ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-100 text-slate-600'}`}>3. Caja & Pagos</button>
           </div>
 
-          <form onSubmit={handleSubmit} className="flex-1 flex flex-col justify-between min-h-0 text-xs">
+          <form onSubmit={pasoFicha === 3 ? handleGuardarConConfirmacion : handleSubmit} className="flex-1 flex flex-col justify-between min-h-0 text-xs">
             <div className="flex-1 overflow-y-auto pr-1 space-y-3">
               {pasoFicha === 1 && (
                 <div className="space-y-3">
@@ -159,7 +195,76 @@ export default function FichaModal({
 
                   <div>
                     <label className="block font-bold text-slate-700 uppercase mb-1 text-[11px]">Observaciones Técnicas</label>
-                    <textarea name="observaciones" value={formFicha.observaciones} onChange={handleChange} rows="3" placeholder="Ej: Jabalina a la vista. PAT dentro de norma..." className="w-full p-2 border border-slate-300 rounded-xl font-semibold outline-none resize-none text-xs"></textarea>
+                    <textarea name="observaciones" value={formFicha.observaciones} onChange={handleChange} rows="2" placeholder="Ej: Jabalina a la vista. PAT dentro de norma..." className="w-full p-2 border border-slate-300 rounded-xl font-semibold outline-none resize-none text-xs"></textarea>
+                  </div>
+
+                  {/* SECCIÓN INTEGRADAS DE GOOGLE DRIVE & DOCUMENTACIÓN */}
+                  <div className="bg-slate-900 text-white p-3 rounded-xl border border-slate-800 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-black text-[11px] uppercase text-amber-400 flex items-center gap-1.5">
+                        <Folder className="w-3.5 h-3.5 text-amber-400" /> Archivos & Google Drive
+                      </span>
+                      {formFicha.driveFolderUrl && (
+                        <a 
+                          href={formFicha.driveFolderUrl} 
+                          target="_blank" 
+                          rel="noreferrer"
+                          className="flex items-center gap-1 text-[10px] font-bold text-blue-400 hover:text-blue-300 bg-blue-500/20 px-2 py-1 rounded-lg border border-blue-500/30 transition"
+                        >
+                          <span>Abrir Carpeta Drive</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </div>
+
+                    <label className="flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700/80 text-slate-200 text-xs font-bold py-2.5 px-3 rounded-xl border border-dashed border-slate-600 cursor-pointer transition">
+                      {subiendoDrive ? (
+                        <>
+                          <Loader2 className="w-4 h-4 text-blue-400 animate-spin" />
+                          <span>Subiendo a Google Drive...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="w-4 h-4 text-amber-400" />
+                          <span>Adjuntar Fotos / Planos PDF a Drive</span>
+                        </>
+                      )}
+                      <input 
+                        type="file" 
+                        disabled={subiendoDrive}
+                        onChange={async (e) => {
+                          const files = Array.from(e.target.files);
+                          if (files.length === 0) return;
+
+                          setSubiendoDrive(true);
+                          try {
+                            for (const file of files) {
+                              const res = await subirArchivoGoogleDrive({
+                                tramiteId: formFicha.id || tramiteEditandoId || 'NUEVA',
+                                clienteNombre: formFicha.nombreApellido || 'SIN_NOMBRE',
+                                file: file
+                              });
+
+                              if (res && res.folderUrl) {
+                                handleChange({
+                                  target: {
+                                    name: 'driveFolderUrl',
+                                    value: res.folderUrl
+                                  }
+                                });
+                              }
+                            }
+                            alert('¡Archivo subido exitosamente a Google Drive!');
+                          } catch (err) {
+                            alert('Error al subir a Google Drive: ' + err.message);
+                          } finally {
+                            setSubiendoDrive(false);
+                          }
+                        }} 
+                        className="hidden" 
+                        multiple
+                      />
+                    </label>
                   </div>
 
                   <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
@@ -291,8 +396,13 @@ export default function FichaModal({
                     Siguiente <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 ) : (
-                  <button type="submit" className="px-5 py-2 bg-emerald-600 text-white font-bold rounded-xl shadow-md">
-                    Guardar
+                  <button 
+                    type="submit" 
+                    disabled={guardandoFicha}
+                    className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md transition-colors flex items-center gap-2"
+                  >
+                    {guardandoFicha && <Loader2 className="w-4 h-4 animate-spin" />}
+                    <span>Guardar Ficha</span>
                   </button>
                 )}
               </div>

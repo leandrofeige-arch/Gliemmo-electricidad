@@ -1,6 +1,9 @@
 // src/App.jsx
 import React, { useState } from 'react';
-import { Search } from 'lucide-react';
+import { Search, Users, LogOut } from 'lucide-react';
+
+// Link para envio de subir por wp fotos obra
+import ClienteUploadView from './components/Views/ClienteUploadView';
 
 // Navegación
 import Sidebar from './components/Navigation/Sidebar';
@@ -13,7 +16,8 @@ import CajaView from './components/Views/CajaView';
 import CostosView from './components/Views/CostosView';
 
 // Modales
-import FichaModal from './components/Modals/FichaModal';
+import LoginModal from './components/Modals/LoginModal';
+import UsuariosModal from './components/Modals/UsuariosModal';
 import CobroCajaModal from './components/Modals/CobroCajaModal';
 import GastoCajaModal from './components/Modals/GastoCajaModal';
 import ChequeModal from './components/Modals/ChequeModal';
@@ -22,6 +26,7 @@ import BuscarClienteModal from './components/Modals/BuscarClienteModal';
 import PreguntaFichaModal from './components/Modals/PreguntaFichaModal';
 import PreguntaReciboModal from './components/Modals/PreguntaReciboModal';
 import HistorialClienteModal from './components/Modals/HistorialClienteModal';
+import FichaModal from './components/Modals/FichaModal';
 
 // Plantillas de Impresión
 import FichaPrint from './components/Print/FichaPrint';
@@ -29,9 +34,90 @@ import ReciboPrint from './components/Print/ReciboPrint';
 import { ReporteClientePrint, CashflowPrint } from './components/Print/ReportesPrint';
 
 export default function App() {
+
+  // 1. TRÁMITES / CERTIFICADOS (Declarado al inicio para estar disponible)
+  const [certificados, setCertificados] = useState([
+    {
+      id: 101,
+      clienteId: 1,
+      fecha: '2026-07-10',
+      presupuestoLista: '600000',
+      descuento: '0',
+      tipoDescuento: 'porcentaje',
+      presupuesto: '600000',
+      pagos: [
+        { id: 1, fecha: '2026-07-10', monto: 300000, concepto: 'Seña 50% Obra', formaPago: 'Transferencia' },
+        { 
+          id: 2, fecha: '2026-07-20', monto: 300000, concepto: 'Pago con Cheque Diferido', formaPago: 'Cheque',
+          chequeDetalle: { banco: 'Banco Provincia', tipoCheque: 'Diferido', numeroCheque: '00045892', fechaPago: '2026-07-20', fechaCobro: '2026-08-20' }
+        }
+      ],
+      condicionArca: 'Responsable Inscripto',
+      nombreApellido: 'DESARROLLOS URBANOS S.A.',
+      cuitDni: '30-71122334-9',
+      telefono: '221-411-2233',
+      email: 'obras@desarrollosurbanos.com',
+      direccionFiscal: 'Calle 50 N° 850, La Plata',
+      mismaDireccion: false,
+      direccion: 'Edificio Torre I - Calle 50 N° 852',
+      localidad: 'La Plata',
+      cp: '1900',
+      circ: 'I', secc: 'A', mz: '14', pc: '2', partida: '055-9012',
+      tipoTramite: 'Obra / Gabinete Colectivo',
+      rubro: '',
+      observaciones: 'Instalación colectiva aprobada.',
+      estadoHecho: true,
+      estadoEnColegio: true,
+      estadoEntregado: true
+    }
+  ]);
+
+  // -------------------------------------------------------------------------
+  // 🚀 INTERCEPTOR PÚBLICO MÓVIL (MUESTRA LA VISTA DE CARGA SIN PEDIR LOGIN)
+  // -------------------------------------------------------------------------
+  const queryParams = new URLSearchParams(window.location.search);
+  const subirFotosId = queryParams.get('subirFotos');
+
+  if (subirFotosId) {
+    return (
+      <ClienteUploadView 
+        tramiteId={subirFotosId} 
+        certificados={certificados} 
+        setCertificados={setCertificados} 
+        onVolver={() => window.location.href = window.location.origin} 
+      />
+    );
+  }
+  // -------------------------------------------------------------------------
+
   const [seccion, setSeccion] = useState('certificados');
   const [mostrarModalFicha, setMostrarModalFicha] = useState(false);
   const [pasoFicha, setPasoFicha] = useState(1);
+
+  // ESTADO DE USUARIOS Y PERMISOS
+  const [usuarios, setUsuarios] = useState([
+    { 
+      id: 1, 
+      nombre: 'ADMINISTRADOR', 
+      pin: '1234', 
+      rol: 'ADMIN',
+      permisos: { verFichas: true, editarFichas: true, verCaja: true, editarCaja: true, verCostos: true, gestionarUsuarios: true }
+    },
+    { 
+      id: 2, 
+      nombre: 'OPERADOR LECTURA', 
+      pin: '0000', 
+      rol: 'OPERADOR',
+      permisos: { verFichas: true, editarFichas: false, verCaja: false, editarCaja: false, verCostos: false, gestionarUsuarios: false }
+    }
+  ]);
+
+  const [usuario, setUsuario] = useState(null);
+  const [mostrarModalUsuarios, setMostrarModalUsuarios] = useState(false);
+
+  const handleLogout = () => {
+    setUsuario(null);
+  };
 
   const [mostrarModalBuscarCliente, setMostrarModalBuscarCliente] = useState(false);
   const [mostrarModalEditarCliente, setMostrarModalEditarCliente] = useState(false);
@@ -145,70 +231,6 @@ export default function App() {
     }
   ]);
 
-  // TRÁMITES
-  const [certificados, setCertificados] = useState([
-    {
-      id: 101,
-      clienteId: 1,
-      fecha: '2026-07-10',
-      presupuestoLista: '600000',
-      descuento: '0',
-      tipoDescuento: 'porcentaje',
-      presupuesto: '600000',
-      pagos: [
-        { id: 1, fecha: '2026-07-10', monto: 300000, concepto: 'Seña 50% Obra', formaPago: 'Transferencia' },
-        { 
-          id: 2, fecha: '2026-07-20', monto: 300000, concepto: 'Pago con Cheque Diferido', formaPago: 'Cheque',
-          chequeDetalle: { banco: 'Banco Provincia', tipoCheque: 'Diferido', numeroCheque: '00045892', fechaPago: '2026-07-20', fechaCobro: '2026-08-20' }
-        }
-      ],
-      condicionArca: 'Responsable Inscripto',
-      nombreApellido: 'DESARROLLOS URBANOS S.A.',
-      cuitDni: '30-71122334-9',
-      telefono: '221-411-2233',
-      email: 'obras@desarrollosurbanos.com',
-      direccionFiscal: 'Calle 50 N° 850, La Plata',
-      mismaDireccion: false,
-      direccion: 'Edificio Torre I - Calle 50 N° 852',
-      localidad: 'La Plata',
-      cp: '1900',
-      circ: 'I', secc: 'A', mz: '14', pc: '2', partida: '055-9012',
-      tipoTramite: 'Obra / Gabinete Colectivo',
-      rubro: '',
-      observaciones: 'Instalación colectiva aprobada.',
-      estadoHecho: true,
-      estadoEnColegio: true,
-      estadoEntregado: true
-    }
-  ]);
-
-  const [formFicha, setFormFicha] = useState({
-    clienteId: null,
-    fecha: new Date().toISOString().split('T')[0],
-    condicionArca: 'Consumidor Final',
-    nombreApellido: '',
-    cuitDni: '',
-    telefono: '',
-    email: '',
-    direccionFiscal: '',
-    mismaDireccion: true,
-    direccion: '',
-    localidad: 'La Plata',
-    cp: '1900',
-    circ: '', secc: '', mz: '', pc: '', partida: '',
-    tipoTramite: 'Residencial Monofásico',
-    rubro: '',
-    observaciones: '',
-    presupuestoLista: '150000',
-    descuento: '0',
-    tipoDescuento: 'porcentaje',
-    presupuesto: '150000',
-    pagos: [],
-    estadoHecho: false,
-    estadoEnColegio: false,
-    estadoEntregado: false
-  });
-
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
     const valorNuevo = type === 'checkbox' ? checked : value;
@@ -245,10 +267,37 @@ export default function App() {
         const tipoD = name === 'tipoDescuento' ? valorNuevo : prev.tipoDescuento;
         estadoActualizado.presupuesto = calcularPresupuestoFinal(pLista, desc, tipoD);
       }
-
+      
       return estadoActualizado;
     });
   };
+
+  const [formFicha, setFormFicha] = useState({
+    clienteId: null,
+    fecha: new Date().toISOString().split('T')[0],
+    condicionArca: 'Consumidor Final',
+    nombreApellido: '',
+    cuitDni: '',
+    telefono: '',
+    email: '',
+    direccionFiscal: '',
+    mismaDireccion: true,
+    direccion: '',
+    localidad: 'La Plata',
+    cp: '1900',
+    circ: '', secc: '', mz: '', pc: '', partida: '',
+    tipoTramite: 'Residencial Monofásico',
+    rubro: '',
+    observaciones: '',
+    presupuestoLista: '150000',
+    descuento: '0',
+    tipoDescuento: 'porcentaje',
+    presupuesto: '150000',
+    pagos: [],
+    estadoHecho: false,
+    estadoEnColegio: false,
+    estadoEntregado: false
+  });
 
   function calcularPresupuestoFinal(pLista, descuento, tipoDescuento) {
     let final = parseFloat(pLista) || 0;
@@ -717,6 +766,14 @@ export default function App() {
     t.id.toString().includes(busquedaCobroCaja)
   );
 
+  // -------------------------------------------------------------
+  // SI NO HAY SESIÓN INICIADA -> MUESTRA LOGIN
+  // -------------------------------------------------------------
+  if (!usuario) {
+    return <LoginModal onLogin={(usr) => setUsuario(usr)} usuarios={usuarios} />;
+  }
+
+  // Si pasa la validación, recién ahí renderiza todo el sistema:
   return (
     <div className="flex flex-col md:flex-row h-screen bg-slate-100 font-sans text-slate-800 antialiased overflow-hidden pb-16 md:pb-0">
       
@@ -747,6 +804,7 @@ export default function App() {
 
       {/* ÁREA PRINCIPAL */}
       <div className="flex-1 flex flex-col overflow-hidden print:hidden">
+        {/* HEADER DE LA APLICACIÓN */}
         <header className="h-14 md:h-16 bg-white border-b border-slate-200/80 px-4 md:px-8 flex items-center justify-between gap-3 shadow-xs">
           <div className="flex items-center gap-3 flex-1">
             <div className="relative w-full max-w-md">
@@ -760,9 +818,34 @@ export default function App() {
               />
             </div>
           </div>
-          <span className="text-[11px] md:text-xs font-bold px-2.5 py-1 bg-blue-50 text-blue-700 rounded-full border border-blue-100 shrink-0">
-            Gliemmo
-          </span>
+
+          <div className="flex items-center gap-2 md:gap-3 shrink-0">
+            {/* Botón Administrar Usuarios (Solo si el usuario tiene permiso o es ADMIN) */}
+            {(usuario.rol === 'ADMIN' || usuario.permisos?.gestionarUsuarios) && (
+              <button
+                onClick={() => setMostrarModalUsuarios(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-bold rounded-xl border border-purple-200 transition-colors"
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Usuarios</span>
+              </button>
+            )}
+
+            {/* Badge Usuario Activo */}
+            <span className="text-[11px] md:text-xs font-bold px-2.5 py-1.5 bg-blue-50 text-blue-700 rounded-xl border border-blue-100">
+              {usuario.nombre} ({usuario.rol})
+            </span>
+
+            {/* BOTÓN CERRAR SESIÓN */}
+            <button
+              onClick={handleLogout}
+              title="Cerrar Sesión"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold rounded-xl border border-red-200 transition-colors"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Salir</span>
+            </button>
+          </div>
         </header>
 
         <main className="flex-1 overflow-y-auto p-3 md:p-8 bg-slate-50/60">
@@ -887,6 +970,15 @@ export default function App() {
           setBusquedaModalCliente={setBusquedaModalCliente}
           clientesModalFiltrados={clientesModalFiltrados}
           handleAsociarCliente={handleAsociarCliente}
+        />
+      )}
+
+      {/* MODAL GESTIÓN DE USUARIOS */}
+      {mostrarModalUsuarios && (
+        <UsuariosModal 
+          setMostrarModalUsuarios={setMostrarModalUsuarios}
+          usuarios={usuarios}
+          setUsuarios={setUsuarios}
         />
       )}
 
